@@ -483,9 +483,15 @@ können auch bereits bewertete Tänzer zum Korrigieren ausgewählt werden
 (Auswahl bleibt bis zum Abschluss – dann automatisch zurück zum aktuellen).
 Enter im Feld speichert und springt ins nächste freie Feld (Tastatur bleibt
 offen); leeres Feld + Enter löscht die Note. Auf iPhone/iPad ohne
-Hardware-Tastatur hat die Zahlentastatur gar keinen Enter – dort speichert
-bereits das Verlassen des Feldes (nächstes Feld antippen oder „Weiter“ über
-der Tastatur): Zweig `coarse` + `focusout` in `base.html`. Ein Doppel-Submit
+Hardware-Tastatur hat die Zahlentastatur gar keinen Enter, und `enterkeyhint`
+wird dort ignoriert – dort speichert bereits das Verlassen des Feldes
+(nächstes Feld antippen oder „Fertig“ über der Tastatur): Zweig `coarse` +
+`focusout` in `base.html`. Weil iOS die Tastatur nach „Fertig“ schließt und
+ein Fokus ohne Nutzer-Geste nicht wieder öffnet, bleibt danach 5 s ein
+**Tippfenster** offen (nur iOS): Das erste Tippen auf freie Fläche zählt als
+Geste und springt aufs nächste freie Feld, wo die Tastatur wieder aufgeht
+(Quick-Tipp-Block in `base.html`; Wischen und Feld-/Button-Tipps schließen das
+Fenster ohne Sprung). Ein Doppel-Submit
 verhindert die pro Feld gemerkte Serverwert-Referenz (der Noten-Zeitstempel
 steuert die ETA und soll nicht unnötig aktualisiert werden).
 

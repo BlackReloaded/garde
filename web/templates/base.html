@@ -511,8 +511,133 @@
       var form = inp.closest ? inp.closest('form') : null;
       if (!panel || !form || !panel.contains(form)) return;
       inp.dataset.busy = String(Date.now());
+      if (ios) armQuick(inp); // Tippfenster für den Quick-Sprung (s. unten)
       commitScoreField(inp, panel, form, false);
     });
+
+    // ---------- Quick-Tipp (iPhone/iPad): nach dem Tastatur-Zuschließen weiter ----------
+    // Auf iOS schließt das „Fertig"-Häkchen nur die Tastatur und lässt den
+    // Fokus ins Leere fallen. Ein programmatischer Fokus würde die Tastatur
+    // ohne Nutzer-Geste nicht wieder aufklappen, und enterkeyhint="next"
+    // ignorieren die iPhone-Tastaturen (Beschriftung + Tasten-Ereignisse
+    // gibt es bei der Zahlentastatur grundsätzlich nicht – deshalb auch kein
+    // verlässliches „Fertig = Springt weiter"). iOS lässt einen Fokus-Sprung
+    // aber zu, wenn er AUS einer Blätter-Geste kommt: Deshalb öffnet sich
+    // nach dem Verlassen eines Felds mit geändertem Wert ein 5-Sekunden-
+    // Tippfenster. Das erste echte Tippen auf freie Fläche (kein Wischen,
+    // kein Feld/Button/Link) zählt als Geste: Fokus springt aufs nächste
+    // freie Richterfeld, die Tastatur geht dort wieder auf. Wischen,
+    // Feld-AnTippen und Timeout schließen das Fenster ohne Sprung. Nur auf
+    // iOS – Android-Tastaturen haben einen eigenen Next-Schlüssel, der den
+    // Fokus von sich aus weiterschiebt, und der Desktop die Enter-Taste.
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var quick = null;  // offenes Tippfenster: { from: Feld, until: Zeitstempel }
+    var tap = null;    // laufender Tipper: { x, y, t, swallow }
+    var quickAt = 0;   // Zeitpunkt des letzten Quick-Tipps (Doppelzoom-Falle)
+    var advBar = null; // Hinweisleiste unten (wie .netbar per JS erzeugt)
+
+    function armQuick(inp) {
+      quick = { from: inp, until: Date.now() + 5000 };
+      if (!advBar) {
+        advBar = document.createElement('div');
+        advBar.className = 'advbar';
+        advBar.textContent = 'Weiter: irgendwohin tippen → nächstes freies Feld';
+        document.body.appendChild(advBar);
+      }
+      advBar.style.display = 'block';
+    }
+    function disarmQuick() {
+      quick = null;
+      if (advBar) advBar.style.display = 'none';
+    }
+    // Erstes freie Richterfeld nach dem verlassenen. Ist das Panel inzwischen
+    // neu gebaut (Teilnehmer komplett → nächste Reihe), ist das alte Feld nicht
+    // mehr im DOM: indexOf liefert -1 und die Suche beginnt korrekt vorn.
+    function nextEmptyAfter(field) {
+      var panel = document.getElementById('scorepanel');
+      if (!panel) return null;
+      var inputs = Array.prototype.slice.call(
+        panel.querySelectorAll('input[name="value"]'));
+      for (var i = inputs.indexOf(field) + 1; i < inputs.length; i++) {
+        if (inputs[i].value === '') return inputs[i];
+      }
+      return null;
+    }
+    function isInteractive(t) {
+      return !!(t && t.closest &&
+        t.closest('a,button,input,select,textarea,label,summary,[onclick],[href]'));
+    }
+    function touchPoint(e) {
+      var l = (e.touches && e.touches.length) ? e.touches : e.changedTouches;
+      return (l && l.length) ? l[0] : null;
+    }
+    function farFrom(p, t) {
+      return Math.abs(p.clientX - t.x) > 10 || Math.abs(p.clientY - t.y) > 10 ||
+        Date.now() - t.t > 500;
+    }
+
+    // Direkt ein Feld angetippt (oder Tastatur-Ring weitergewandert): normale
+    // Bedienung, das Tippfenster ist damit überflüssig.
+    document.addEventListener('focusin', function (e) {
+      var t = e.target;
+      if (quick && t && t.matches && t.matches('input')) disarmQuick();
+    });
+
+    document.addEventListener('touchstart', function (e) {
+      tap = null;
+      var p = touchPoint(e);
+      if (!p) return;
+      // Tipper auf ein Feld, einen Button oder Link sind normale Bedienung:
+      // Fenster zu, sonst springt es ggf. Sekunden später aufs falsche Feld.
+      if (isInteractive(e.target)) { disarmQuick(); return; }
+      if (quick) {
+        if (Date.now() <= quick.until) {
+          tap = { x: p.clientX, y: p.clientY, t: Date.now() };
+        } else {
+          disarmQuick();
+        }
+      } else if (Date.now() - quickAt < 350) {
+        // Kurz nach einem Quick-Tipp: den nächsten ziellosen Tipper nur
+        // schlucken, damit die schnelle Tipp-Folge nicht als Doppelzoom
+        // gezählt wird (viewport lässt Zoomen ja zu).
+        tap = { x: p.clientX, y: p.clientY, t: Date.now(), swallow: true };
+      }
+    }, { passive: true });
+
+    // Fingerbewegung hebt den Sprung auf: wer wischt oder scrollt, will
+    // nicht plötzlich in einem anderen Feld landen.
+    document.addEventListener('touchmove', function (e) {
+      var p = touchPoint(e);
+      if (!tap || !p) return;
+      if (farFrom(p, tap)) {
+        tap = null;
+        disarmQuick();
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchend', function (e) {
+      var t = tap;
+      tap = null;
+      if (!t) return;
+      var p = touchPoint(e);
+      if (!p || farFrom(p, t)) return; // Wischen oder Halten – normale Bedienung
+      if (t.swallow) { e.preventDefault(); return; }
+      if (!quick) return;
+      var target = nextEmptyAfter(quick.from);
+      quickAt = Date.now();
+      disarmQuick();
+      // preventDefault innerhalb der Geste: kein Klick durchs Feld durch,
+      // kein Doppelzoom. Der Fokus zählt dadurch als nutzergetriggert –
+      // nur so darf iOS die Tastatur auf dem Zielfeld wieder öffnen.
+      e.preventDefault();
+      if (!target) return;
+      var key = judgeKey(target);
+      if (key !== null && drafts[key] !== undefined && target.value === '') {
+        target.value = drafts[key]; // noch nicht gesendete Skizze dort mitnehmen
+      }
+      focusField(target);
+    }, { passive: false });
   }
 
   // Tabellen, die breiter sind als der Container, bekommen einen dezenten

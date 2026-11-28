@@ -424,6 +424,24 @@ button, a.btn {
   box-shadow: 0 2px 12px rgba(0, 0, 0, .35);
 }
 .netbar.sync { background: var(--accent); }
+/* Quick-Tipp (iOS): Hinweisleiste, solange das Tippfenster offen ist
+   (ebenfalls per JS in base.html erzeugt; kleiner und dezenter als die
+   Statusleiste, damit beide untereinander unterscheidbar bleiben). */
+.advbar {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 59;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: rgba(13, 26, 44, .85);
+  color: #cfe1f5;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
+  display: none;
+}
 
 /* ---------- Berechtigungen (Rollen-Listen) ---------- */
 .role-list {
