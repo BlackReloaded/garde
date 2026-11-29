@@ -207,6 +207,82 @@ func TestUpdateRepositionOnlyOnNumberChange(t *testing.T) {
 	}
 }
 
+// ↑/↓ muss mit dem NACHBARN tauschen. Der alte Bug: rauf wurde mit dem
+// ersten, runter mit dem letzten Listenelement getauscht (ORDER BY falsch
+// herum) – für mittlere Einträge sah das aus wie „geht nicht“.
+func TestMoveParticipantSwapsNeighbor(t *testing.T) {
+	s := newTestStore(t)
+	did := newDisc(t, s, "Solo")
+	for _, nr := range []string{"10", "20", "30", "40"} {
+		if _, err := s.CreateParticipant(
+			model.Participant{Discipline: did, StartNr: nr, Name: "T" + nr}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parts, _ := s.ListParticipants(did)
+	// "20" (zweiter) runter: tauscht mit dem Nachbarn "30", nicht mit "40".
+	if err := s.MoveParticipant(parts[1].ID, +1); err != nil {
+		t.Fatal(err)
+	}
+	if got := orderNrs(t, s, did); !eq(got, []string{"10", "30", "20", "40"}) {
+		t.Fatalf("runter = %v, wollen 10,30,20,40", got)
+	}
+	parts, _ = s.ListParticipants(did)
+	// Dieselbe "20" (jetzt dritter) rauf zurück.
+	if err := s.MoveParticipant(parts[2].ID, -1); err != nil {
+		t.Fatal(err)
+	}
+	if got := orderNrs(t, s, did); !eq(got, []string{"10", "20", "30", "40"}) {
+		t.Fatalf("rauf zurück = %v", got)
+	}
+	// Erster rauf / letzter runter: tut nichts, darf nicht fehlschlagen.
+	parts, _ = s.ListParticipants(did)
+	if err := s.MoveParticipant(parts[0].ID, -1); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveParticipant(parts[3].ID, +1); err != nil {
+		t.Fatal(err)
+	}
+	if got := orderNrs(t, s, did); !eq(got, []string{"10", "20", "30", "40"}) {
+		t.Fatalf("Randfall = %v", got)
+	}
+}
+
+// Der Sortier-Button: komplett falsch-herum reingetippte Liste → nach dem
+// Aufruf gilt das Nummern-Muster (0er absteigend vorn, Rest aufsteigend,
+// nicht-nummerisch hinten). Zweiter Aufruf erkennt „schon in Ordnung“.
+func TestSortParticipantsByStartNr(t *testing.T) {
+	s := newTestStore(t)
+	did := newDisc(t, s, "Solo")
+	for _, nr := range []string{"3", "1", "001", "2", "002", "12a", "003", "30"} {
+		if _, err := s.CreateParticipant(
+			model.Participant{Discipline: did, StartNr: nr, Name: "T" + nr}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	changed, err := s.SortParticipantsByStartNr(did)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed {
+		t.Fatal("Sortieren meldet keine Änderung, Liste war falsch")
+	}
+	want := []string{"003", "002", "001", "1", "2", "3", "30", "12a"}
+	if got := orderNrs(t, s, did); !eq(got, want) {
+		t.Fatalf("sortiert = %v, wollen %v", got, want)
+	}
+	changed, err = s.SortParticipantsByStartNr(did)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed {
+		t.Fatal("zweiter Aufruf will nochmal sortieren")
+	}
+	if got := orderNrs(t, s, did); !eq(got, want) {
+		t.Fatalf("zweiter Aufruf hat was verstellt: %v", got)
+	}
+}
+
 // CSV-Import: eine Startliste in echter Musterordnung (Nachmeldungen
 // absteigend vorn, dann aufsteigend) importiert unverändert – die
 // Einfügeregel biegt nichts um. Eine Nachmeldung, die in der Datei

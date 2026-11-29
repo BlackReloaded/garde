@@ -163,9 +163,12 @@ func TestCompFinishedBlocksAdminEdits(t *testing.T) {
 		t.Fatalf("Name geändert trotz Sperre: %q", p.Name)
 	}
 
-	// Verschieben und Noten-Reset ebenfalls gesperrt.
+	// Verschieben, Sortieren und Noten-Reset ebenfalls gesperrt.
 	if w = postForm(mux, "/admin/part/move", fmt.Sprintf("id=%d&dir=1", pid), ck); !strings.Contains(w.Body.String(), "ist beendet") {
 		t.Fatal("Move wurde nicht abgelehnt")
+	}
+	if w = postForm(mux, "/admin/part/sort", fmt.Sprintf("disc_id=%d", did), ck); !strings.Contains(w.Body.String(), "ist beendet") {
+		t.Fatal("Sortieren wurde nicht abgelehnt")
 	}
 	if w = postForm(mux, "/admin/scores/reset", fmt.Sprintf("disc_id=%d", did), ck); !strings.Contains(w.Body.String(), "ist beendet") {
 		t.Fatal("Noten-Reset wurde nicht abgelehnt")

@@ -425,6 +425,12 @@ session;turnier;disziplin;startnr;name;verein;star;withdrawn
 - `startnr` ist **Text** (`001` ≠ `1`); die Nummer steuert die
   Einfügeposition neuer Einträge, die manuelle ↑/↓-Reihenfolge bleibt
   sonst unangetastet.
+- Im Teilnehmer-Panel gibt es den Button **„Nach Startnummer sortieren"**:
+  baut die komplette Startreihenfolge der Disziplin nach dem Nummern-Muster
+  neu auf (für Listen, die vor der Automatik falsch entstanden sind, oder
+  nach dem Umbenennen von Nummern). Frei per ↑/↓ gesetzte Positionen werden
+  dabei überschrieben – ↑/↓ ist ab sofort wieder verlässlicher Nachbar-Tausch
+  (vorher: Tausch mit dem entferntesten Listenelement).
 - Import ist **idempotent**: Session/Turnier/Disziplin werden nach Name
   (case-insensitiv) angelegt oder wiederverwendet; Teilnehmer werden pro
   (Disziplin, Startnummer) neu angelegt bzw. aktualisiert.

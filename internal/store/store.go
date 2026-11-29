@@ -4,6 +4,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -793,15 +794,17 @@ func (s *Store) DeleteParticipant(id int64) error {
 }
 
 // MoveParticipant verschiebt einen Teilnehmer in der Startreihenfolge
-// (dir = -1 hoch, +1 runter).
+// (dir = -1 hoch, +1 runter). getauscht wird mit dem NACHBARN – nicht mit
+// dem entferntesten Element (ORDER BY muss beim Nachbarn aufhören: rauf
+// = größter kleinerer Wert, runter = kleinster größerer Wert).
 func (s *Store) MoveParticipant(id int64, dir int) error {
 	p, err := s.GetParticipant(id)
 	if err != nil {
 		return err
 	}
-	op, order := "<", "ASC"
+	op, order := "<", "DESC"
 	if dir > 0 {
-		op, order = ">", "DESC"
+		op, order = ">", "ASC"
 	}
 	q := `SELECT id, sort_order FROM participant WHERE discipline_id = ?
 	      AND sort_order ` + op + ` ? ORDER BY sort_order ` + order + ` LIMIT 1`
@@ -818,6 +821,79 @@ func (s *Store) MoveParticipant(id int64, dir int) error {
 			CASE id WHEN ? THEN ? WHEN ? THEN ? END
 		WHERE id IN (?, ?)`, id, otherOrder, otherID, p.SortOrder, id, otherID)
 	return err
+}
+
+// SortParticipantsByStartNr baut die komplette Startreihenfolge einer
+// Disziplin nach den Nummern-Bedingungen neu (dasselbe Muster, nach dem
+// insertStartPos neue Einzelne einsortiert): Nachmeldungen mit führender
+// Null vorn in ABSTEIGender Nummer, danach die Normalnummern aufsteigend,
+// nicht-nummerische Angaben hinten (relative Reihenfolge bleibt). Der
+// Admin-Button nutzt das als manuelles „Neu aufbauen"; freie
+// ↑/↓-Reihenfolgen werden dadurch überschrieben, danach aber wieder
+// unangetastet gelassen. Gibt zurück, ob sich die Reihenfolge geändert hat.
+func (s *Store) SortParticipantsByStartNr(disciplineID int64) (bool, error) {
+	parts, err := s.ListParticipants(disciplineID)
+	if err != nil {
+		return false, err
+	}
+	if len(parts) < 2 {
+		return false, nil
+	}
+	// Klasse 0 = 0-Block (absteigend, als negativierter Aufwärts-Schlüssel),
+	// Klasse 1 = Normalnummern (aufsteigend), Klasse 2 = nicht-nummerisch.
+	type keyed struct {
+		id    int64
+		class int
+		key   int
+	}
+	items := make([]keyed, 0, len(parts))
+	for _, p := range parts {
+		it := keyed{id: p.ID, class: 2}
+		if num, ok := startNumber(p.StartNr); ok {
+			if strings.HasPrefix(p.StartNr, "0") {
+				it.class, it.key = 0, -num
+			} else {
+				it.class, it.key = 1, num
+			}
+		}
+		items = append(items, it)
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].class != items[j].class {
+			return items[i].class < items[j].class
+		}
+		if items[i].class == 2 {
+			return false // nicht-nummerisch: Reihenfolge lassen wie sie ist
+		}
+		return items[i].key < items[j].key
+	})
+	changed := false
+	for pos := range items {
+		if items[pos].id != parts[pos].ID {
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		return false, nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	// Frische Durchnummerierung 1..n statt Tausch: macht eventuelle
+	// Dubletten oder Lücken in sort_order gleich mit sauber.
+	for pos, it := range items {
+		if _, err := tx.Exec(
+			`UPDATE participant SET sort_order = ? WHERE id = ?`, pos+1, it.id); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ---------- Noten ----------

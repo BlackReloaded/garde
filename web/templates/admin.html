@@ -297,6 +297,12 @@
           <label style="font-size:13px"><input type="checkbox" name="starred"> Stern</label>
           <button class="btn primary" type="submit">Hinzufügen</button>
         </form>
+        <form class="row-form" hx-post="/admin/part/sort" hx-target="body" hx-swap="outerHTML"
+          hx-confirm="Startreihenfolge komplett nach Startnummer neu aufbauen (00x-Nachmeldungen vorn absteigend, übrige aufsteigend)? Frei per Auf/Ab verschobene Positionen gehen dabei verloren.">
+          <input type="hidden" name="disc_id" value="{{.DiscID}}">
+          <button class="btn" type="submit">Nach Startnummer sortieren</button>
+          <span class="panel-hint">Danach frei verschieben: ↑/↓ je Teilnehmer in der Liste unten.</span>
+        </form>
         <div class="part-list">
           {{range .Parts}}
           <div class="part-row">

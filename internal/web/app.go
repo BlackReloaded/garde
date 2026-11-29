@@ -113,6 +113,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /admin/part/create", admin(a.adminPartCreate))
 	mux.HandleFunc("POST /admin/part/update", admin(a.adminPartUpdate))
 	mux.HandleFunc("POST /admin/part/move", admin(a.adminPartMove))
+	mux.HandleFunc("POST /admin/part/sort", admin(a.adminPartSort))
 	mux.HandleFunc("POST /admin/part/delete", admin(a.adminPartDelete))
 	mux.HandleFunc("POST /admin/scores/reset", admin(a.adminScoresReset))
 	mux.HandleFunc("POST /admin/csv/import", admin(a.adminCSVImport))

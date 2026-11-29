@@ -515,6 +515,30 @@ func (a *App) adminPartMove(w http.ResponseWriter, r *http.Request) {
 	a.respondAdmin(w, r, "", true)
 }
 
+func (a *App) adminPartSort(w http.ResponseWriter, r *http.Request) {
+	discID := parseID(r.FormValue("disc_id"))
+	if discID == 0 {
+		discID = a.adminData(r).DiscID
+	}
+	if discID == 0 {
+		a.respondAdmin(w, r, "keine Disziplin ausgewählt", false)
+		return
+	}
+	if a.discLocked(w, r, discID) {
+		return
+	}
+	changed, err := a.store.SortParticipantsByStartNr(discID)
+	if err != nil {
+		a.respondAdmin(w, r, err.Error(), false)
+		return
+	}
+	if changed {
+		a.respondAdmin(w, r, "Startreihenfolge nach Startnummern neu aufgebaut", true)
+	} else {
+		a.respondAdmin(w, r, "Reihenfolge entspricht schon den Nummern-Regeln", true)
+	}
+}
+
 func (a *App) adminPartDelete(w http.ResponseWriter, r *http.Request) {
 	id := parseID(r.FormValue("id"))
 	if p, err := a.store.GetParticipant(id); err == nil && a.discLocked(w, r, p.Discipline) {
