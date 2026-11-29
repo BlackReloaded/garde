@@ -18,7 +18,8 @@ type csvRow struct {
 }
 
 // parseCSV liest eine CSV-Datei (Trenner ; oder ,; Kopfzeile optional).
-// Zeilenreihenfolge = Startreihenfolge.
+// Zeilen in Startreihenfolge; neue Teilnehmer werden nach ihrer Nummer
+// einsortiert (insertStartPos), bestehende behalten ihre Position.
 func parseCSV(text string) ([]csvRow, error) {
 	sc := bufio.NewScanner(strings.NewReader(text))
 	sc.Buffer(make([]byte, 1024*1024), 1024*1024)
@@ -85,7 +86,11 @@ func flagValue(s string) bool {
 
 // ImportCSV importiert eine CSV-Datei. Session/Turnier/Disziplin werden
 // nach Name angelegt oder wiederverwendet; Teilnehmer werden idempotent
-// pro (Disziplin, Startnr) angelegt bzw. aktualisiert. Zeilen, deren
+// pro (Disziplin, Startnr) angelegt bzw. aktualisiert. Neue Teilnehmer
+// erhalten ihre Position nach der Startnummer (insertStartPos: 0-Nummern
+// absteigend vorn, übrige aufsteigend) – eine Datei in echter
+// Startreihenfolge importiert daher unverändert, und eine Nachmeldung
+// mittendrin landet trotzdem vorn statt am Listenende. Zeilen, deren
 // Turnier als "beendet" (read-only) markiert ist, werden übersprungen –
 // Rückgabe zählt importierte und übersprungene Zeilen.
 func (s *Store) ImportCSV(text string) (int, int, error) {

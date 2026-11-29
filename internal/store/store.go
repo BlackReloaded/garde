@@ -4,6 +4,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -613,6 +614,74 @@ func (s *Store) SetTotalOverride(participantID int64, total *int) error {
 	return err
 }
 
+// startNumber liest eine rein numerische Startnummer ("005" → 5).
+// Nicht-nummerische Angaben ("12a", "") liefern !ok.
+func startNumber(nr string) (int, bool) {
+	if nr == "" {
+		return 0, false
+	}
+	for _, r := range nr {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.Atoi(nr)
+	if err != nil { // z. B. extrem lange Ziffernfolge
+		return 0, false
+	}
+	return n, true
+}
+
+// insertStartPos ist die Einfügeregel für neu angelegte Teilnehmer und für
+// nachträglich geänderte Startnummern, nach den Bedingungen echter
+// Startlisten (derselbe Musterfall wie in live_order_test dokumentiert):
+// Nachmeldungen mit führender Null stehen vorn in ABSTEIGender Nummer
+// ("005" vor "004", die vor "001"), danach folgen die normalen Nummern
+// aufsteigend. Nicht-nummerische Nummern landen am Listenende. Aus
+// einer Liste, die dem Muster schon folgt, kommt daher eine importierte
+// Zeilenreihenfolge unverändert heraus; Nachmeldungen, die mittendrin
+// stehen, finden trotzdem ihre Stelle.
+func insertStartPos(ordered []model.Participant, startNr string) int {
+	num, ok := startNumber(startNr)
+	if !ok {
+		return len(ordered)
+	}
+	if strings.HasPrefix(startNr, "0") {
+		for i, p := range ordered {
+			if !strings.HasPrefix(p.StartNr, "0") {
+				return i // 0-Block endet hier: vor der ersten Normalnummer
+			}
+			if n, ok := startNumber(p.StartNr); ok && n < num {
+				return i // absteigend: erste kleinere Nummer einsortieren
+			}
+		}
+		return len(ordered)
+	}
+	for i, p := range ordered {
+		if strings.HasPrefix(p.StartNr, "0") {
+			continue
+		}
+		if n, ok := startNumber(p.StartNr); ok && n > num {
+			return i // aufsteigend: erste größere Nummer
+		}
+	}
+	return len(ordered)
+}
+
+func (s *Store) createParticipantAt(p model.Participant, order int) (int64, error) {
+	res, err := s.db.Exec(
+		`INSERT INTO participant(discipline_id, start_nr, name, verein, starred, withdrawn, sort_order)
+		 VALUES(?,?,?,?,?,?,?)`,
+		p.Discipline, p.StartNr, p.Name, p.Verein, boolInt(p.Starred), boolInt(p.Withdrawn), order)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// CreateParticipant hängt einen Teilnehmer ans Ende der Startliste der
+// Disziplin an. Positionsbezogene Anlage (Admin-Maske, CSV-Import) nutzt
+// CreateParticipantAutoPlace.
 func (s *Store) CreateParticipant(p model.Participant) (int64, error) {
 	var maxOrder int
 	if err := s.db.QueryRow(
@@ -620,24 +689,76 @@ func (s *Store) CreateParticipant(p model.Participant) (int64, error) {
 		p.Discipline).Scan(&maxOrder); err != nil {
 		return 0, err
 	}
-	res, err := s.db.Exec(
-		`INSERT INTO participant(discipline_id, start_nr, name, verein, starred, withdrawn, sort_order)
-		 VALUES(?,?,?,?,?,?,?)`,
-		p.Discipline, p.StartNr, p.Name, p.Verein, boolInt(p.Starred), boolInt(p.Withdrawn), maxOrder+1)
+	return s.createParticipantAt(p, maxOrder+1)
+}
+
+// CreateParticipantAutoPlace legt einen Teilnehmer mit Platz nach seiner
+// Startnummer an (Einfügeregel: insertStartPos). Nutzen Admin-Maske und
+// CSV-Import, damit eine Nachmeldung nicht automatisch hinten landet.
+func (s *Store) CreateParticipantAutoPlace(p model.Participant) (int64, error) {
+	parts, err := s.ListParticipants(p.Discipline)
 	if err != nil {
 		return 0, err
 	}
-	return res.LastInsertId()
+	pos := insertStartPos(parts, p.StartNr)
+	if pos < len(parts) {
+		order := parts[pos].SortOrder
+		// Alles ab der Zielposition eine Stufe nach hinten; die Werte sind
+		// pro Disziplin eindeutig, damit bleibt die Reihenfolge löcherfrei.
+		if _, err := s.db.Exec(
+			`UPDATE participant SET sort_order = sort_order + 1
+			 WHERE discipline_id = ? AND sort_order >= ?`,
+			p.Discipline, order); err != nil {
+			return 0, err
+		}
+		return s.createParticipantAt(p, order)
+	}
+	return s.CreateParticipant(p)
 }
 
 // UpdateParticipant ändert die Stammdaten. Die Startreihenfolge
-// (sort_order) bleibt unangetastet: Sie kommt aus dem Import bzw. den
-// ↑/↓-Knöpfen (MoveParticipant) – sonst würde ein erneuter Import oder
-// ein Edit die drawte Reihenfolge auf den Kopf stellen.
+// (sort_order) bleibt unangetastet – außer die Startnummer ändert sich:
+// Dann wird das Einzel-Element nach den Einfügeregeln (insertStartPos)
+// neu einsortiert, denn die Nummer ist seine Startposition. Ohne
+// Nummernwechsel bleibt eine drawte oder per ↑/↓ gesetzte Reihenfolge
+// unangetastet; ein komplettes Neusortieren der Liste findet nie statt.
 func (s *Store) UpdateParticipant(p model.Participant) error {
+	order := p.SortOrder
+	if old, err := s.GetParticipant(p.ID); err == nil {
+		order = old.SortOrder
+		if old.StartNr != p.StartNr {
+			parts, err := s.ListParticipants(p.Discipline)
+			if err != nil {
+				return err
+			}
+			var rest []model.Participant
+			maxOrder := 0
+			for _, q := range parts {
+				if q.ID == p.ID {
+					continue
+				}
+				rest = append(rest, q)
+				if q.SortOrder > maxOrder {
+					maxOrder = q.SortOrder
+				}
+			}
+			pos := insertStartPos(rest, p.StartNr)
+			if pos < len(rest) {
+				order = rest[pos].SortOrder
+				if _, err := s.db.Exec(
+					`UPDATE participant SET sort_order = sort_order + 1
+					 WHERE discipline_id = ? AND sort_order >= ? AND id <> ?`,
+					p.Discipline, order, p.ID); err != nil {
+					return err
+				}
+			} else {
+				order = maxOrder + 1
+			}
+		}
+	}
 	_, err := s.db.Exec(
-		`UPDATE participant SET start_nr=?, name=?, verein=?, starred=?, withdrawn=? WHERE id=?`,
-		p.StartNr, p.Name, p.Verein, boolInt(p.Starred), boolInt(p.Withdrawn), p.ID)
+		`UPDATE participant SET start_nr=?, name=?, verein=?, starred=?, withdrawn=?, sort_order=? WHERE id=?`,
+		p.StartNr, p.Name, p.Verein, boolInt(p.Starred), boolInt(p.Withdrawn), order, p.ID)
 	return err
 }
 
@@ -660,7 +781,7 @@ func (s *Store) UpsertParticipantByStartNr(disciplineID int64, p model.Participa
 	if err != sql.ErrNoRows {
 		return 0, err
 	}
-	return s.CreateParticipant(model.Participant{
+	return s.CreateParticipantAutoPlace(model.Participant{
 		Discipline: disciplineID, StartNr: p.StartNr, Name: p.Name,
 		Verein: p.Verein, Starred: p.Starred, Withdrawn: p.Withdrawn,
 	})

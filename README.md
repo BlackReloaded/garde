@@ -413,12 +413,18 @@ session;turnier;disziplin;startnr;name;verein;star;withdrawn
 ```
 
 - Trenner `;` oder `,`; Kopfzeile optional; Flags `1`/`x`/`*`/`ja` = wahr.
-- **Zeilenreihenfolge = Startreihenfolge.** Sie bleibt bei erneutem Import
-  und bei Bearbeitungen erhalten – die Liste wird nicht nach Startnummern
-  umsortiert (echte Startlisten führen Nachmeldungen „00x" vorn
-  absteigend auf: 002 startet vor 001).
-- `startnr` ist **Text** (`001` ≠ `1`) und nur Anzeige; die Reihenfolge
-  lässt sich im Admin-Editor mit ↑/↓ korrigieren.
+- **Zeilenreihenfolge = Startreihenfolge**, und zwar auch bei erneutem
+  Import und bei Bearbeitungen: Bestehende Einträge behalten ihre Position.
+  **Neue** Teilnehmer werden nach ihrer Startnummer einsortiert – Nummern
+  mit führender Null („00x" = Nachmeldungen) vorn in absteigender Folge
+  (002 startet vor 001), alle anderen in aufsteigender. Der Datei- bzw.
+  Masken-Input findet damit immer seine Stelle, ohne dass die drawte Liste
+  umgewürfelt wird. Wer es anders will, schiebt mit ↑/↓ um (die Nummer ist
+  nur die Einfügeregel für NEUE/umnummerierte Einträge, keine Dauerfessel);
+  eine geänderte Startnummer setzt das Einzel-Element neu.
+- `startnr` ist **Text** (`001` ≠ `1`); die Nummer steuert die
+  Einfügeposition neuer Einträge, die manuelle ↑/↓-Reihenfolge bleibt
+  sonst unangetastet.
 - Import ist **idempotent**: Session/Turnier/Disziplin werden nach Name
   (case-insensitiv) angelegt oder wiederverwendet; Teilnehmer werden pro
   (Disziplin, Startnummer) neu angelegt bzw. aktualisiert.
@@ -504,8 +510,9 @@ go test ./...
 ```
 
 Tests decken die Wertungslogik (Drop-High/Low, Tiebreaks, Ränge mit
-Gleichstand), die ETA-Berechnung (mit und ohne Beobachtungen) sowie das
-Auth-Modell ab: Rollen-Guards, State-Payload-Signatur, Provider-Modus-
+Gleichstand), die ETA-Berechnung (mit und ohne Beobachtungen), die
+Startplatz-Einsortierung neuer Teilnehmer (Nummern-Regel) sowie das Auth-Modell ab:
+Rollen-Guards, State-Payload-Signatur, Provider-Modus-
 Validierung und beide kompletten Login-Flows (Login → Provider → Callback):
 OIDC gegen einen in-Test-Fake-Provider mit RS256-signierten ID-Tokens und
 generisches OAuth2 (mailcow-Style: authorize/token/profile, ohne

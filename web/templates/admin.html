@@ -291,7 +291,7 @@
         {{else if .Disc}}
         <form class="row-form" hx-post="/admin/part/create" hx-target="body" hx-swap="outerHTML">
           <input type="hidden" name="disc_id" value="{{.DiscID}}">
-          <input type="text" name="start_nr" placeholder="Start" size="5" required title="Startnummer (z. B. 1 oder 001)">
+          <input type="text" name="start_nr" placeholder="Start" size="5" required title="Startnummer (z. B. 1 oder 001) – bestimmt die Einfügeposition">
           <input type="text" name="name" placeholder="Name / Gruppe" style="flex:1;min-width:160px" required>
           <input type="text" name="verein" placeholder="Verein" style="flex:1;min-width:160px">
           <label style="font-size:13px"><input type="checkbox" name="starred"> Stern</label>
@@ -350,8 +350,10 @@
         <h2>CSV Import / Export</h2>
         <p class="panel-hint">
           Format: <code>session;turnier;disziplin;startnr;name;verein;star;withdrawn</code>
-          (Trenner <code>;</code> oder <code>,</code>; Kopfzeile optional; Reihenfolge = Startreihenfolge).
+          (Trenner <code>;</code> oder <code>,</code>; Kopfzeile optional; Zeilenreihenfolge = Startreihenfolge).
           Vorhandene Strukturen werden nach Name wiederverwendet; Teilnehmer werden pro Startnummer aktualisiert.
+          Neue Teilnehmer bekommen automatisch ihre Startnummer-Position
+          (Nachmeldungen „00x" vorn absteigend, übrige aufsteigend).
         </p>
         <form hx-post="/admin/csv/import" hx-target="body" hx-swap="outerHTML">
           <textarea class="csv" name="csv" rows="8"

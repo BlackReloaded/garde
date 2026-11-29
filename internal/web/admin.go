@@ -466,7 +466,7 @@ func (a *App) adminPartCreate(w http.ResponseWriter, r *http.Request) {
 	if a.discLocked(w, r, discID) {
 		return
 	}
-	if _, err := a.store.CreateParticipant(p); err != nil {
+	if _, err := a.store.CreateParticipantAutoPlace(p); err != nil {
 		a.respondAdmin(w, r, "Anlegen fehlgeschlagen: "+err.Error(), false)
 		return
 	}
