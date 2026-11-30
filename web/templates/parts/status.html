@@ -20,7 +20,7 @@
     <div class="meta">Wird bewertet: <b>{{.NumScores}}/{{$.NumJ}}</b> Noten{{if $.Sched.BlockEnd}} · Block vorbei ca. <b>{{fmtHM $.Sched.BlockEnd}}</b>{{end}}</div>
     <div class="progress"><div class="fill" style="width: {{pct .NumScores $.NumJ}}%"></div></div>
   {{else}}
-    <div class="meta">Noch nicht angetreten{{if $.Sched.BlockEnd}} · Block vorbei ca. <b>{{fmtHM $.Sched.BlockEnd}}</b>{{end}}</div>
+    <div class="meta">{{if $.Sched.BlockEnd}}Block vorbei ca. <b>{{fmtHM $.Sched.BlockEnd}}</b>{{end}}</div>
     <div class="progress"><div class="fill" style="width: 0%"></div></div>
   {{end}}
   {{if $.Sched.Next}}
