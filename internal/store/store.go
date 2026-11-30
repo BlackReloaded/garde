@@ -1039,16 +1039,21 @@ func (s *Store) DeleteLoginSession(token string) error {
 // still). Nur Einträge aus der Admin-UI; die Start-Flags liegen nicht
 // in der DB.
 func (s *Store) AddLoginRole(role, email string) error {
+	// Normalisieren: Rollenprüfung läuft case-insensitiv, und so kann
+	// dieselbe Adresse nicht in zwei Schreibweisen eingetragen werden.
 	_, err := s.db.Exec(`
 		INSERT OR IGNORE INTO login_role(role, email, created_at) VALUES(?,?,?)`,
-		role, email, time.Now().Format(time.RFC3339Nano))
+		role, strings.ToLower(strings.TrimSpace(email)), time.Now().Format(time.RFC3339Nano))
 	return err
 }
 
 // RemoveLoginRole entfernt einen Rollen-Eintrag. Fehlt der Eintrag,
 // liefert die Funktion einen Fehler.
 func (s *Store) RemoveLoginRole(role, email string) error {
-	res, err := s.db.Exec(`DELETE FROM login_role WHERE role = ? AND email = ?`, role, email)
+	// LOWER(...) erwischt auch Alt-Einträge, die vor der Normalisierung
+	// mit Großbuchstaben gespeichert wurden.
+	res, err := s.db.Exec(`DELETE FROM login_role WHERE role = ? AND LOWER(email) = ?`,
+		role, strings.ToLower(strings.TrimSpace(email)))
 	if err != nil {
 		return err
 	}

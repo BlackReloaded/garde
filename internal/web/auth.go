@@ -297,7 +297,10 @@ func loadRoleMaps(st *store.Store) map[string]map[string]bool {
 		if m[r.Role] == nil {
 			m[r.Role] = map[string]bool{}
 		}
-		m[r.Role][r.Email] = true
+		// Keys kleingeschrieben – RoleFor sucht ebenfalls lowercase.
+		// Sonst bleiben Einträge mit Großbuchstaben (Tippfehler, Seed)
+		// wirkungslos.
+		m[r.Role][strings.ToLower(r.Email)] = true
 	}
 	return m
 }
