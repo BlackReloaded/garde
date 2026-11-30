@@ -94,6 +94,14 @@ func (a *App) setViewCookie(w http.ResponseWriter, s, t, d int64) {
 // selCookieKey merkt sich die gewählte Korrektur-Auswahl des Punkteeingabe-Panels.
 const selCookieKey = "turnier_sel"
 
+// backToCurrent erkennt den „Zurück zur aktuellen Tänzerin"-Sprung
+// (Query back=1): Auswahl-Cookie und letzte manuelle Wahl werden
+// ignoriert, das Panel zeigt wieder den gerade an der Reihe befindlichen
+// Teilnehmer.
+func backToCurrent(r *http.Request) bool {
+	return r.URL.Query().Get("back") == "1"
+}
+
 // explicitSel liest einen expliziten sel-Wert (URL oder Formular).
 func explicitSel(r *http.Request) int64 {
 	if s := parseID(r.URL.Query().Get("sel")); s != 0 {
@@ -103,7 +111,8 @@ func explicitSel(r *http.Request) int64 {
 }
 
 // panelSelection bestimmt den im Panel aktiven Teilnehmer:
-// explizites sel > Cookie > gerade an der Reihe. allowComplete steuert,
+// back=1 (aktuelle Tänzerin) > explizites sel > Cookie > gerade an der
+// Reihe. allowComplete steuert,
 // ob ein vollständig bewerteter Teilnehmer als Auswahl gilt:
 //   - false (Score-POST): Die Score-Formulare senden sel mit. Wird mit
 //     einer Note der 7. der Teilnehmer komplett, muss das Panel auf den
@@ -114,6 +123,15 @@ func explicitSel(r *http.Request) int64 {
 //     Das Cookie ist nur so gesetzt (siehe maybeSetSelCookie), dass eine
 //     manuelle Wahl auch von Pollings erhalten bleibt.
 func (a *App) panelSelection(r *http.Request, ld *LiveData, allowComplete bool) int64 {
+	if backToCurrent(r) {
+		// Sprung-Button: manuelle Wahl/Cookie bewusst fallen lassen, sonst
+		// würde gleich der nächste Poll (bzw. Reload) wieder an die alte
+		// Korrektur-Auswahl zurückhängen.
+		if ld.Sched != nil && ld.Sched.Current != nil {
+			return ld.Sched.Current.ID
+		}
+		return 0
+	}
 	sel := explicitSel(r)
 	if sel == 0 {
 		if c, err := r.Cookie(selCookieKey); err == nil {
@@ -139,6 +157,14 @@ func (a *App) panelSelection(r *http.Request, ld *LiveData, allowComplete bool) 
 // einem gerade fertiggewordenen Teilnehmer festnageln).
 func (a *App) maybeSetSelCookie(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
+		return
+	}
+	if backToCurrent(r) {
+		// Auswahl auf "automatisch" zurücksetzen (Cookie löschen).
+		http.SetCookie(w, &http.Cookie{
+			Name: selCookieKey, Value: "0",
+			Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode,
+		})
 		return
 	}
 	if sel := explicitSel(r); sel != 0 {

@@ -64,9 +64,10 @@ func (a *App) Handler() http.Handler {
 	gate := a.auth.requireAccess
 	mux.HandleFunc("GET /{$}", gate(a.livePage))
 	// Polling ohne sel → Panel bleibt stehen (Fokus/Eingabe erhalten);
-	// sel-Wechsel im Panel → Panel wird mitgerendert.
+	// sel-Wechsel im Panel oder back=1 (Sprung zurück zur aktuellen
+	// Tänzerin) → Panel wird mitgerendert.
 	mux.HandleFunc("GET /partials/refresh", gate(func(w http.ResponseWriter, r *http.Request) {
-		a.refresh(w, r, explicitSel(r) != 0, false)
+		a.refresh(w, r, explicitSel(r) != 0 || backToCurrent(r), false)
 	}))
 	mux.HandleFunc("GET /access", a.auth.accessForm)
 	mux.HandleFunc("POST /access", a.auth.accessSubmit)

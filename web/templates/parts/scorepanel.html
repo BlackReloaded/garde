@@ -23,6 +23,14 @@
       {{end}}
     </select>
   </form>
+  {{if and .Sched .Sched.Current}}{{if ne .PanelPID .Sched.Current.ID}}
+  <!-- Panel zeigt gerade eine Korrektur-Auswahl: zurück zur Tänzerin,
+       die aktuell an der Reihe ist (ohne sel – Panel folgt wieder der Reihe). -->
+  <button type="button" class="jump-current"
+    title="Zurück zur Tänzerin, die gerade an der Reihe ist"
+    hx-get="/partials/refresh?s={{.SessionID}}&t={{.CompID}}&d={{.DiscID}}&back=1"
+    hx-target="body" hx-swap="none">⟲ Zurück zur aktuellen Tänzerin</button>
+  {{end}}{{end}}
   {{with .PanelPart}}
   <div class="next-line" style="margin-top:0;padding-top:0;border-top:none;margin-bottom:12px">
     <b>{{star .Starred}} {{.StartNr}} · {{.Name}}</b>

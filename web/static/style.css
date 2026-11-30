@@ -307,6 +307,22 @@ button, a.btn {
   margin-bottom: 12px;
   background: #fff;
 }
+/* „Zurück zur aktuellen Tänzerin"-Button über der Richter-Zeile */
+.scorepanel .jump-current {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--muted);
+}
+.scorepanel .jump-current:active { background: rgba(0, 0, 0, 0.04); }
 .judges {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
