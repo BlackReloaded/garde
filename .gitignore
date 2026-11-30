@@ -42,3 +42,4 @@ acme-cache/
 # Turnierdaten (Personendaten aus Losungs-PDF/CSV) – nie committen
 *.pdf
 seed-*.csv
+bdk-*.csv
