@@ -14,14 +14,13 @@
   <div class="label">Jetzt an der Reihe</div>
   <div class="name">{{star .Starred}} {{.StartNr}} · {{.Name}}</div>
   <div class="verein">{{.Verein}}</div>
+  <!-- Keine Tanz-Zeiten (Start/fertig ca.) mehr – nur noch die Uhrzeit,
+       wann der Block voraussichtlich durch ist. -->
   {{if gt .NumScores 0}}
-    <div class="meta">Wird bewertet: <b>{{.NumScores}}/{{$.NumJ}}</b> Noten
-      {{if .EndEst}} · fertig ca. <b>{{fmtHM .EndEst}}</b>{{end}}</div>
+    <div class="meta">Wird bewertet: <b>{{.NumScores}}/{{$.NumJ}}</b> Noten{{if $.Sched.BlockEnd}} · Block vorbei ca. <b>{{fmtHM $.Sched.BlockEnd}}</b>{{end}}</div>
     <div class="progress"><div class="fill" style="width: {{pct .NumScores $.NumJ}}%"></div></div>
   {{else}}
-    <div class="meta">Noch nicht angetreten
-      {{if .StartEst}}· Start ca. <b>{{fmtHM .StartEst}}</b>{{end}}
-      {{if .EndEst}} · fertig ca. <b>{{fmtHM .EndEst}}</b>{{end}}</div>
+    <div class="meta">Noch nicht angetreten{{if $.Sched.BlockEnd}} · Block vorbei ca. <b>{{fmtHM $.Sched.BlockEnd}}</b>{{end}}</div>
     <div class="progress"><div class="fill" style="width: 0%"></div></div>
   {{end}}
   {{if $.Sched.Next}}

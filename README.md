@@ -286,7 +286,9 @@ aus den Zeitstempeln der eingegebenen Noten abgeleitet:
   bei 0 Noten: Ende ≈ jetzt + Slot.
 - **Folgende Tänzer k:** `Start_k = Ende_{k−1}`, `Ende_k = Start_k + Slot`
   (nachfolgende Slots starten, sobald der vorherige fertig ist).
-- **Block-Ende:** Ende des letzten Tänzers.
+- **Block-Ende:** Ende des letzten Tänzers – die „Jetzt an der Reihe"-Karte
+  zeigt nur diese Uhrzeit („Block vorbei ca. …"), keine Start-/Ende-ETAs des
+  einzelnen Tanzes mehr.
 
 **Die Zeitplan-Tabelle zeigt nur die noch ausstehenden Tänze:** Ein Tanz
 fliegt raus, sobald die erste Note eingetragen ist – dann steht er im Bereich
