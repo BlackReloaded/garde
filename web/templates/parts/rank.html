@@ -1,14 +1,10 @@
 {{define "rank"}}
+{{if .ActivePlain}}
 <div class="card">
   <div class="rank-head">
     <h3>Platzierung</h3>
     <span class="count">{{len .Plain}} von {{.ActivePlain}} fertig bewertet</span>
-    <span class="export-links">
-      <a href="/export/protocol?s={{.SessionID}}&amp;t={{.CompID}}&amp;d={{.DiscID}}" target="_blank" rel="noopener"
-         title="Wertungsbogen dieser Disziplin als PDF (quer, mit CSV-Anhang)">Disziplin als PDF</a>
-      <a href="/export/protocol.csv?s={{.SessionID}}&amp;t={{.CompID}}&amp;d={{.DiscID}}" target="_blank" rel="noopener"
-         title="Dieselben Werte als CSV-Datei">Disziplin als CSV</a>
-    </span>
+    {{template "exportlinks" .}}
   </div>
   {{if .Plain}}
   <div class="table-wrap">
@@ -45,10 +41,14 @@
   <p class="panel-hint">Noch keine komplette Wertung – die Rangliste füllt sich, sobald 7/7 Noten vorliegen.</p>
   {{end}}
 </div>
+{{end}}
+{{if .ActiveStar}}
 <div class="card">
   <div class="rank-head">
     <h3><span class="star">★</span> Platzierung (Stern)</h3>
     <span class="count">{{len .Star}} von {{.ActiveStar}} fertig bewertet</span>
+    {{if not .ActivePlain}}<!-- ohne Nicht-Stern-Tänze fällt die normale Karte weg –
+        Export-Links hier nicht verloren gehen -->{{template "exportlinks" .}}{{end}}
   </div>
   {{if .Star}}
   <div class="table-wrap">
@@ -86,3 +86,10 @@
   {{end}}
 </div>
 {{end}}
+{{end}}
+{{define "exportlinks"}}<span class="export-links">
+      <a href="/export/protocol?s={{.SessionID}}&amp;t={{.CompID}}&amp;d={{.DiscID}}" target="_blank" rel="noopener"
+         title="Wertungsbogen dieser Disziplin als PDF (quer, mit CSV-Anhang)">Disziplin als PDF</a>
+      <a href="/export/protocol.csv?s={{.SessionID}}&amp;t={{.CompID}}&amp;d={{.DiscID}}" target="_blank" rel="noopener"
+         title="Dieselben Werte als CSV-Datei">Disziplin als CSV</a>
+    </span>{{end}}

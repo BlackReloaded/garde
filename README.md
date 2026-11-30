@@ -267,7 +267,10 @@ heraus (der Zeitplan zeigt nur die noch ausstehenden Tänze, siehe unten).
   vergleichen, danach alle 7 Richter-Noten. Bei Gleichstand: **gleicher Platz**,
   der nächste Platz wird übersprungen (1, 1, 3).
 - **Stern-Finalisten** (im PDF mit `*` markiert) erhalten eine **eigene
-  Platzierung** neben der regulären.
+  Platzierung** neben der regulären. Gibt es in einer Disziplin gar keine
+  Stern-Tänzer (oder nur welche), wird der jeweilige Platzierungs-Block
+  komplett ausgeblendet – die Export-Links erscheinen dann im verbleibenden
+  Block.
 - Unvollständige Wertungen (n/7) erscheinen grau im Bereich „In Bewertung"
   mit Fortschritts-Badge, nicht in der Platzierung.
 
